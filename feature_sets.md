@@ -6,7 +6,6 @@
 
 Aggregation von PLR-Daten (542 Kieze) auf Prognoseräume
 ```javascript
-```javascript
 // 1. Zugriff auf den Planungsraum-Layer (Name muss exakt dem Titel in der WebMap entsprechen)
 // Falls deine Einwohnerspalte anders heißt (z. B. EW_GESAMT statt EW), hier anpassen:
 var  plrLayer = FeatureSetByName($map, "Berlin_LOR_MSS_2025", ["PLR_ID", "EW", "S2"], false);
