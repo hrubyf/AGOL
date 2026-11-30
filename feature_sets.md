@@ -2,7 +2,7 @@
 <details>
 <summary>FeatureSets I – Tabellarische & relationale Verknüpfungen</summary>
 
-![enter image description here](https://raw.githubusercontent.com/hrubyf/AGOL/refs/heads/master/popup_4.png)
+![enter image description here](https://raw.githubusercontent.com/hrubyf/AGOL/refs/heads/master/feature_Set1.png)
 
 Aggregation von PLR-Daten (542 Kieze) auf Prognoseräume
 ```javascript
