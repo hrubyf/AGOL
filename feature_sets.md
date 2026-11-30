@@ -56,82 +56,78 @@ return  `Aggregierte Sozialdaten (${anzahlKieze} Planungsräume):
 <details>
 <summary>FeatureSets II – Räumliche Operationen im Web-Client</summary>
 
-![enter image description here](https://raw.githubusercontent.com/hrubyf/AGOL/refs/heads/master/popup_4.png)
+![enter image description here](https://raw.githubusercontent.com/hrubyf/AGOL/refs/heads/master/feature_Set2.png)
 
-Erweiterte Formatierung
+Verknüpfung von Punktdaten aus einem WFS (im Beispiel: Jugendfreizeiteinrichtungen)
 ```javascript
-// 1. Status- und Dynamik-Badges
-var  sk = $feature.SK;
-var  dk = $feature.DK;
- 
-var  bgStatus = When(
-	sk == "hoch", "#0d8c1cff",
-	sk == "mittel", "#abdda4",
-	sk == "niedrig", "#fdae61",
-	sk == "sehr niedrig", "#d7191c",
-	"#cccccc"
-);
-  
-var  iconDyn = When(
-	dk == "positiv", "↗ positiv",
-	dk == "negativ", "↘ negativ",
-	"→ stabil"
-);
-  
-var  headerHtml = "<div style='display:flex; gap:8px; margin-bottom:12px; font-size:12px; font-weight:600;'>" +
-				"<span style='background:" + bgStatus + "; color:#fff; padding:3px 8px; border-radius:4px;'>Status: " + Proper(sk) + "</span>" +
-				"<span style='background:#f0f0f0; color:#333; padding:3px 8px; border-radius:4px; border:1px solid #ccc;'>Dynamik: " + iconDyn + "</span>" +
-				"</div>";
- 
-// 2. Hilfsfunktion für die Zeilen (Balken ohne Kommafehler im CSS)
-function  renderMetricRow(label, sVal, maxVal, dVal) {
-	if (IsEmpty(sVal)) return  "";
-
-	// Ganzzahlig gerundeter Prozentsatz verhindert das CSS-Kommaproblem
-	var  pct = Text(Round(Min((sVal / maxVal) * 100, 100), 0), "#0");
-	var  sFormatted = Text(Round(sVal, 2), "#,##0.00") + " %";
-
-	// Vorzeichen und Farbkodierung der Dynamik
-	var  dFormatted = "–";
-	var  dCol = "#555555";
-	if (!IsEmpty(dVal)) {
-		var  dNum = Round(dVal, 2);
-		var  sign = IIf(dNum > 0, "+", "");
-		dCol = When(dNum > 0, "#b30000", dNum < 0, "#1b7837", "#555555");
-		dFormatted = sign + Text(dNum, "#,##0.00") + " %-Pkt.";
-	}
-  
-	return  "<tr style='border-bottom:1px solid #eee;'>" +
-			"<td style='padding:6px 0; width:36%; font-size:12px;'>" + label + "</td>" +
-			"<td style='padding:6px 8px; width:38%;'>" +
-				"<div style='background:#eaeaea; height:8px; border-radius:4px; overflow:hidden; margin-bottom:2px;'>" +
-					"<div style='background:#3182bd; width:" + pct + "%; height:100%;'></div>" +
-				"</div>" +
-				"<div style='font-size:11px; color:#444; text-align:right;'>" + sFormatted + "</div>" +
-			"</td>" +
-			"<td style='padding:6px 0; width:26%; text-align:right; font-size:12px; font-weight:600; color:" + dCol + ";'>" +
-				dFormatted +
-			"</td>" +
-			"</tr>";
+// 1. Geometrie des aktuellen Planungsraums prüfen (fängt leere Testdaten im Editor ab!)
+var  kiezGeom = Geometry($feature);
+if (IsEmpty(kiezGeom)) {
+	return {
+		type: "text",
+		text: "<i>Hinweis: Im Editor-Testmodus hat $feature keine Geometrie – bitte direkt in der Karte auf einen Planungsraum klicken.</i>"
+	};
 }
   
-// 3. Tabellengerüst mit Referenz-Maximalwerten für Berlin
-var  tableHtml = "<table style='width:100%; border-collapse:collapse;'>" +
-				"<tr style='border-bottom:1px solid #ccc; font-size:11px; color:#777; text-align:left;'>" +
-				"<th style='padding:4px 0;'>Indikator</th>" +
-				"<th style='padding:4px 8px; text-align:center;'>Status</th>" +
-				"<th style='padding:4px 0; text-align:right;'>Δ Trend</th>" +
-				"</tr>" +
-				renderMetricRow("Arbeitslose (SGB II)", $feature.S1, 17.0, $feature.D1) +
-				renderMetricRow("Kinder v. Alleinerz.", $feature.S2, 47.0, $feature.D2) +
-				renderMetricRow("Transfer (SGB II/XII)", $feature.S3, 36.0, $feature.D3) +
-				renderMetricRow("Transfer < 15 Jahre", $feature.S4, 65.0, $feature.D4) +
-"</table>";
+// 2. WFS-Layer inkl. Geometrie laden
+var  jfeLayer = FeatureSetByName($map, "Jugendfreizeiteinrichtungen", ["*"], true);
+
+// 3. Räumliche Prüfung (umgeht den WFS-Invalid-Parameter-Fehler bei direktem FeatureSet-Intersect)
+var  anzahlImKiez = 0;
+var  anzahlUmgebung = 0;
+var  listeNamen = [];
+var  moeglicheFelder = ["NAME", "name", "EINRICHTUNG", "einrichtung", "BEZEICHNUNG", "bezeichnung", "JFE_NAME", "jfe_name"];
   
-// 4. Strukturierte Rückgabe für das Arcade-Inhaltselement
+for (var  f  in  jfeLayer) {
+	var  pt = Geometry(f);
+	if (IsEmpty(pt)) { continue; }
+
+	// Direkter Treffer im Planungsraum
+	if (Intersects(kiezGeom, pt)) {
+		anzahlImKiez += 1;
+
+		var  titel = "";
+		for (var  i  in  moeglicheFelder) {
+			var  feldName = moeglicheFelder[i];
+			if (HasKey(f, feldName) && !IsEmpty(f[feldName])) {
+				titel = Text(f[feldName]);
+				break;
+			}
+		}
+		Push(listeNamen, IIf(titel != "", titel, "JFE"));
+	}
+	// Außerhalb des Kiezes, aber innerhalb von 500 m Abstand zur Kiezgrenze
+	else  if (Distance(kiezGeom, pt, "meters") <= 500) {
+		anzahlUmgebung += 1;
+	}
+}
+ 
+var  namenText = IIf(Count(listeNamen) > 0, Concatenate(listeNamen, ", "), "keine");
+var  anzahlGesamt500m = anzahlImKiez + anzahlUmgebung;
+  
+// 4. Versorgungsquote berechnen
+var  ew = 0;
+if (HasKey($feature, "EW") && !IsEmpty($feature["EW"])) {
+	ew = $feature["EW"];
+} else  if (HasKey($feature, "EW 2") && !IsEmpty($feature["EW 2"])) {
+	ew = $feature["EW 2"];
+}
+  
+var  versorgung = IIf(
+	anzahlGesamt500m > 0 && ew > 0,
+	Text(Round(ew / anzahlGesamt500m, 0), "#,##0") + " Einw. / Einrichtung",
+	"keine Einrichtung im 500 m-Radius"
+);
+  
+// 5. Ergebnis für das Arcade-Pop-up-Element zurückgeben
 return {
 	type: "text",
-	text: headerHtml + tableHtml
+	text: `<div style="font-family: sans-serif; font-size: 13px; line-height: 1.5;">
+		<b>Jugendfreizeiteinrichtungen (GDI Berlin WFS):</b><br>
+		• Direkt im Planungsraum: <b>${anzahlImKiez}</b> (${namenText})<br>
+		• Zusätzlich im 500 m-Umkreis: <b>${anzahlUmgebung}</b><br>
+		• Versorgungsrelation (inkl. 500 m): <b>${versorgung}</b>
+	</div>`
 };
 ```
 </details>
