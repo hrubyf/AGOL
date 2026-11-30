@@ -4,7 +4,7 @@
 
 ![enter image description here](https://raw.githubusercontent.com/hrubyf/AGOL/refs/heads/master/popup_4.png)
 
-Erweiterte Formatierung
+Aggregation von PLR-Daten (542 Kieze) auf Prognoseräume
 ```javascript
 ```javascript
 // 1. Zugriff auf den Planungsraum-Layer (Name muss exakt dem Titel in der WebMap entsprechen)
